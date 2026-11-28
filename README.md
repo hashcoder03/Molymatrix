@@ -1,2 +1,2 @@
 # Molymatrix
-AI-powered aqueous drug solubility prediction
+AI-powered molecular property prediction platform
