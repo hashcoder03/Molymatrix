@@ -1,0 +1,10 @@
+{
+    "fingerprint_type": "Morgan",
+    "radius": 2,
+    "fingerprint_size": 2048,
+    "training_compounds": 8256,
+    "median_nearest_similarity": 0.629,
+    "percentile_10": 0.389,
+    "percentile_5": 0.333,
+    "provisional_threshold": 0.333
+}
