@@ -1,5 +1,8 @@
 import os
 import json
+import urllib.parse
+import urllib.request
+import urllib.error
 from pathlib import Path
 from functools import lru_cache
 from typing import Any
@@ -63,6 +66,10 @@ class PredictRequest(BaseModel):
 
 
 class StructureRequest(BaseModel):
+    smiles: str = Field(min_length=1, max_length=MAX_SMILES_LENGTH)
+
+
+class IdentifyRequest(BaseModel):
     smiles: str = Field(min_length=1, max_length=MAX_SMILES_LENGTH)
 
 
@@ -141,6 +148,55 @@ def compound_name(smiles: str) -> str:
     return examples.get(smiles, "Custom molecule")
 
 
+@lru_cache(maxsize=512)
+def pubchem_identify(canonical_smiles: str) -> dict[str, Any]:
+    """Resolve a canonical SMILES against PubChem PUG REST. Returns None-like fallback on no match."""
+    endpoint = "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/smiles/property/IUPACName,MolecularFormula/JSON"
+    payload = urllib.parse.urlencode({"smiles": canonical_smiles}).encode("utf-8")
+    request = urllib.request.Request(
+        endpoint, data=payload,
+        headers={"Content-Type": "application/x-www-form-urlencoded", "User-Agent": "Molymatrix/1.0 (chemical identification)"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=6) as response:
+            properties = json.loads(response.read().decode("utf-8"))["PropertyTable"]["Properties"][0]
+        cid = int(properties["CID"])
+        iupac_name = str(properties.get("IUPACName") or "")
+        formula = str(properties.get("MolecularFormula") or "")
+        common_name = ""
+        synonyms_url = f"https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/cid/{cid}/synonyms/JSON"
+        synonyms_request = urllib.request.Request(
+            synonyms_url, headers={"User-Agent": "Molymatrix/1.0 (chemical identification)"}
+        )
+        try:
+            with urllib.request.urlopen(synonyms_request, timeout=5) as response:
+                synonym_data = json.loads(response.read().decode("utf-8"))
+            synonyms = synonym_data["InformationList"]["Information"][0].get("Synonym", [])
+            # PubChem's synonym list commonly places the preferred/common name near the top.
+            candidates = [str(value).strip() for value in synonyms if str(value).strip()]
+            common_name = next((value for value in candidates if len(value) <= 80 and not value.upper().startswith(("CID", "CHEBI:")) and "=" not in value), "")
+        except Exception:
+            pass
+        if not common_name:
+            common_name = iupac_name or "Custom molecule"
+        return {"name": common_name, "chemicalName": iupac_name or common_name, "formula": formula, "cid": cid, "source": "PubChem"}
+    except urllib.error.HTTPError as exc:
+        if exc.code in (400, 404):
+            return {}
+        raise
+
+
+def identify_compound(smiles: str) -> dict[str, Any]:
+    mol = parse_molecule(smiles)
+    canonical = Chem.MolToSmiles(mol, canonical=True, isomericSmiles=True)
+    try:
+        return pubchem_identify(canonical)
+    except Exception:
+        # Compound naming is an enrichment feature; prediction remains independent of PubChem uptime.
+        return {}
+
+
 def applicability(mol):
     _, metadata, generator, training_fps = load_resources()
     query_fp = generator.GetFingerprint(mol)
@@ -193,6 +249,24 @@ def health():
         return {"status": "ok", "model": MODEL_NAME}
     except Exception as exc:
         raise HTTPException(status_code=503, detail=f"Backend resources unavailable: {exc}")
+
+
+@app.post("/api/molecule/identify")
+def molecule_identify(request: IdentifyRequest):
+    mol = parse_molecule(request.smiles.strip())
+    formula = rdMolDescriptors.CalcMolFormula(mol)
+    result = identify_compound(request.smiles.strip())
+    if result:
+        # RDKit's formula is calculated from the exact submitted structure.
+        result["formula"] = formula
+        return result
+    return {
+        "name": "Custom molecule",
+        "chemicalName": "Unidentified compound",
+        "formula": formula,
+        "cid": None,
+        "source": "RDKit fallback",
+    }
 
 
 @app.post("/api/predict")

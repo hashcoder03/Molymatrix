@@ -19,7 +19,7 @@ export type Prediction = {
   model: string;
 };
 export type BatchRow = { smiles: string; name: string; status: string; predictedClass: string };
-export type CompoundDetails = { name: string; chemicalName: string; formula: string; descriptors: Record<string, number | null> };
+export type CompoundDetails = { name: string; chemicalName: string; formula: string; descriptors: Record<string, number | null>; cid?: number | null; identificationSource?: string };
 export const examples = [
   { name: 'Aspirin', chemicalName: 'Acetylsalicylic acid', smiles: 'CC(=O)Oc1ccccc1C(=O)O' },
   { name: 'Caffeine', chemicalName: '1,3,7-Trimethylxanthine', smiles: 'Cn1c(=O)c2c(ncn2C)n(C)c1=O' },
@@ -77,7 +77,7 @@ function balaban(molblock: string): number | null {
   return m / (m - n + 2) * edges.reduce((sum, [a, b]) => sum + 1 / Math.sqrt(sums[a] * sums[b]), 0);
 }
 
-export async function compoundDetails(smiles: string): Promise<CompoundDetails> {
+export async function compoundDetails(smiles: string, mode: ApiMode = 'demo'): Promise<CompoundDetails> {
   const mol = await molecule(smiles);
   try {
     const calculated = JSON.parse(mol.get_descriptors()) as Record<string, number>;
@@ -110,7 +110,16 @@ export async function compoundDetails(smiles: string): Promise<CompoundDetails> 
     });
     const formula = ordered.map(s => s + (counts[s] > 1 ? counts[s] : '')).join('');
     const example = examples.find(e => e.smiles === smiles);
-    return { name: example?.name || 'Custom molecule', chemicalName: example?.chemicalName || 'SMILES-derived compound', formula, descriptors };
+    const local: CompoundDetails = { name: example?.name || 'Custom molecule', chemicalName: example?.chemicalName || 'SMILES-derived compound', formula, descriptors };
+    if (mode === 'backend') {
+      try {
+        const identified = await post<{ name: string; chemicalName: string; formula: string; cid: number | null; source: string }>('/api/molecule/identify', { smiles });
+        return { ...local, name: identified.name || local.name, chemicalName: identified.chemicalName || local.chemicalName, formula: identified.formula || local.formula, cid: identified.cid, identificationSource: identified.source };
+      } catch {
+        // Keep locally calculated descriptors and a transparent fallback if PubChem is unavailable.
+      }
+    }
+    return local;
   } finally { mol.delete(); }
 }
 

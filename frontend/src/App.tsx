@@ -35,10 +35,10 @@ export default function App() {
     let active = true;
     setDetails(null);
     const timeout = setTimeout(() => {
-      if (smiles.trim()) compoundDetails(smiles.trim()).then(d => { if (active) setDetails(d); }).catch(() => { if (active) setDetails(null); });
-    }, 250);
+      if (smiles.trim()) compoundDetails(smiles.trim(), mode).then(d => { if (active) setDetails(d); }).catch(() => { if (active) setDetails(null); });
+    }, 450);
     return () => { active = false; clearTimeout(timeout); };
-  }, [smiles]);
+  }, [smiles, mode]);
   const clearResults = () => { request.current++; setResult(null); setMolecularData(null); setError(''); setBusy(false); setLastRun(''); };
   const changeInput = (value: string) => { setSmiles(value); clearResults(); };
   const run = async () => {

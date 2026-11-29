@@ -538,8 +538,8 @@ export default function MoleculeViewer({ data, space, details }: { data: Structu
     {!error && !cardsHidden && <>
       <div className={`${floating} left-4 top-[20%] max-w-[78%] md:left-6 md:top-[23%] ${cardsLeaving ? '-translate-x-10 -translate-y-8 opacity-0' : 'translate-x-0 translate-y-0 opacity-100'}`}>
         <p className="text-sm text-slate-600">Active compound</p>
-        <h2 className="mt-2 max-w-64 text-lg leading-7 tracking-tight text-[#00684e] md:text-xl">{details?.chemicalName || 'Awaiting valid molecule'}</h2>
-        <p className="mt-1 text-sm text-slate-600">{details ? `${details.formula} · ${label}` : 'Enter SMILES to identify the compound'}</p>
+        <h2 className="mt-2 max-w-64 text-lg leading-7 tracking-tight text-[#00684e] md:text-xl">{details?.name || 'Awaiting valid molecule'}</h2>
+        <p className="mt-1 text-sm text-slate-600">{details ? `${details.formula} · ${details.chemicalName}` : 'Enter SMILES to identify the compound'}</p>
       </div>
       <div className={`${floating} bottom-[112px] right-4 max-w-[80%] md:right-6 ${cardsLeaving ? 'translate-x-10 translate-y-8 opacity-0' : 'translate-x-0 translate-y-0 opacity-100'}`}>
         <p className="text-sm text-slate-600">Molecular structure</p>
