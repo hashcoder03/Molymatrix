@@ -362,18 +362,39 @@ async def batch_predict(file: UploadFile = File(...)):
         name = "Unnamed" if name_column is None or pd.isna(row[name_column]) else str(row[name_column])
         try:
             result = run_prediction(smiles)
+            # Compound identification is enrichment only: prediction remains available
+            # even if PubChem is slow or unavailable.
+            identity = identify_compound(smiles)
             results.append({
                 "smiles": smiles,
                 "name": name,
+                "identifiedName": identity.get("name") or "Custom molecule",
+                "chemicalName": identity.get("chemicalName") or "Unidentified compound",
+                "formula": rdMolDescriptors.CalcMolFormula(parse_molecule(smiles)),
+                "pubchemCid": identity.get("cid"),
+                "identificationSource": identity.get("source") or "RDKit fallback",
                 "status": "Success",
                 "predictedClass": result["predictedClass"],
+                "probabilities": result["probabilities"],
+                "maxSimilarity": result["applicability"]["similarity"],
+                "domainThreshold": result["applicability"]["threshold"],
+                "withinDomain": result["applicability"]["withinDomain"],
             })
         except Exception as exc:
             detail = exc.detail if isinstance(exc, HTTPException) else str(exc)
             results.append({
                 "smiles": smiles,
                 "name": name,
+                "identifiedName": "Unidentified",
+                "chemicalName": "—",
+                "formula": "—",
+                "pubchemCid": None,
+                "identificationSource": "Unavailable",
                 "status": str(detail),
                 "predictedClass": "Not predicted",
+                "probabilities": [],
+                "maxSimilarity": None,
+                "domainThreshold": None,
+                "withinDomain": None,
             })
     return results

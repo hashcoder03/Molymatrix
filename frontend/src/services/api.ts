@@ -18,7 +18,7 @@ export type Prediction = {
   applicability: { similarity: number | null; threshold: number; withinDomain: boolean | null };
   model: string;
 };
-export type BatchRow = { smiles: string; name: string; status: string; predictedClass: string };
+export type BatchRow = { smiles: string; name: string; identifiedName: string; chemicalName: string; formula: string; pubchemCid: number | null; identificationSource: string; status: string; predictedClass: string; probabilities: { name: string; value: number }[]; maxSimilarity: number | null; domainThreshold: number | null; withinDomain: boolean | null };
 export type CompoundDetails = { name: string; chemicalName: string; formula: string; descriptors: Record<string, number | null>; cid?: number | null; identificationSource?: string };
 export const examples = [
   { name: 'Aspirin', chemicalName: 'Acetylsalicylic acid', smiles: 'CC(=O)Oc1ccccc1C(=O)O' },
@@ -192,7 +192,7 @@ export async function batchPredict(file: File, mode: ApiMode): Promise<BatchRow[
     const smiles = String(row[key] || '');
     try {
       await validateSmiles(smiles);
-      return { smiles, name: String(row.Molecule || 'Unnamed'), status: 'Valid · demo only', predictedClass: 'Not predicted' };
-    } catch (e) { return { smiles, name: String(row.Molecule || 'Unnamed'), status: e instanceof Error ? e.message : 'Invalid input', predictedClass: 'Not predicted' }; }
+      return { smiles, name: String(row.Molecule || 'Unnamed'), identifiedName: 'Not identified · demo mode', chemicalName: '—', formula: '—', pubchemCid: null, identificationSource: 'Demo mode', status: 'Valid · demo only', predictedClass: 'Not predicted', probabilities: [], maxSimilarity: null, domainThreshold: null, withinDomain: null };
+    } catch (e) { return { smiles, name: String(row.Molecule || 'Unnamed'), identifiedName: 'Not identified · demo mode', chemicalName: '—', formula: '—', pubchemCid: null, identificationSource: 'Demo mode', status: e instanceof Error ? e.message : 'Invalid input', predictedClass: 'Not predicted', probabilities: [], maxSimilarity: null, domainThreshold: null, withinDomain: null }; }
   }));
 }
